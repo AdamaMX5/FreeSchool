@@ -15,6 +15,10 @@ export const FORUM_BASE_URL =
 // start page (every topic, plus a "+" button to create one) instead of a single thread.
 export const FORUM_ROOT_NODE_ID = import.meta.env.VITE_FORUM_ROOT_NODE_ID || "";
 
+// Browser API key for the YouTube Data API v3 (search panel). Empty = the panel shows a
+// hint plus a plain "search on YouTube" link instead of results.
+export const YOUTUBE_API_KEY = import.meta.env.VITE_YOUTUBE_API_KEY || "";
+
 // Fallback background for categories that have no own background_link. Upload an
 // image once via the category edit dialog (it lands in MediaService), then paste
 // the returned public URL here — or set VITE_DEFAULT_CATEGORY_BG. Empty = no

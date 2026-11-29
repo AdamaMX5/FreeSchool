@@ -5,7 +5,7 @@
 //   - bottom toolbar (admins/moderators): new category | lesson tools | send improvement
 // All cross-cutting state (navigation, sidebar, edit modes, modals) lives here so the
 // header/sidebar/main/toolbar can stay presentational.
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useContentBrowser } from "../../shared/hooks/useContentBrowser";
 import { useForumOverlay } from "../../shared/hooks/useForumOverlay";
 import { useAuth } from "../../shared/context/AuthContext";
@@ -13,6 +13,9 @@ import CategoryCanvas from "../../shared/components/CategoryCanvas";
 import CategoryEditModal from "../../shared/components/CategoryEditModal";
 import CreateCategoryModal from "../../shared/components/CreateCategoryModal";
 import LessonEditModal from "../../shared/components/LessonEditModal";
+import AddVideoDialog from "../../shared/components/youtube/AddVideoDialog";
+import YoutubePanel from "../../shared/components/youtube/YoutubePanel";
+import type { YoutubeVideo } from "../../shared/services/youtubeApi";
 import SendImprovementModal from "../../shared/components/SendImprovementModal";
 import DiscussionForumOverlay from "../../shared/components/DiscussionForumOverlay";
 import type { Category, Lesson } from "../../shared/types";
@@ -34,6 +37,23 @@ export default function DesktopLayout() {
   const [creatingLesson, setCreatingLesson] = useState(false);
   const [editingLesson, setEditingLesson] = useState<Lesson | null>(null);
   const [improving, setImproving] = useState(false);
+  // Video picked in the YouTube panel, waiting for the add dialog; and a counter that
+  // makes already-loaded lessons re-fetch their contents after such an add.
+  const [addingVideo, setAddingVideo] = useState<{ video: YoutubeVideo; lessonId?: string } | null>(null);
+  const [contentsReload, setContentsReload] = useState<{ lessonId: string; n: number }>();
+  // Lessons whose popover is currently visible; a video goes into a lesson only when
+  // exactly one is open.
+  const [openLessonIds, setOpenLessonIds] = useState<ReadonlySet<string>>(new Set());
+  const onPopoverOpenChange = useCallback((id: string, open: boolean) => {
+    setOpenLessonIds((prev) => {
+      if (prev.has(id) === open) return prev;
+      const next = new Set(prev);
+      if (open) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+  const singleOpenLessonId = openLessonIds.size === 1 ? [...openLessonIds][0] : undefined;
   const forum = useForumOverlay();
 
   const current = b.currentCategory;
@@ -45,6 +65,8 @@ export default function DesktopLayout() {
     setEditMode(false);
     setCreatingLesson(false);
     setEditingLesson(null);
+    setAddingVideo(null);
+    setOpenLessonIds(new Set());
   }, [current?.id]);
 
   // Move and edit are mutually exclusive.
@@ -110,18 +132,23 @@ export default function DesktopLayout() {
           >
             {b.error && <div className="p-3 text-red-400">{b.error}</div>}
             {current ? (
-              <div className="h-full w-full p-2">
-                <CategoryCanvas
-                  category={current}
-                  lessons={b.lessons}
-                  moveMode={moveMode}
-                  editMode={editMode}
-                  canManageContent={canManageCategories}
-                  onEditLesson={setEditingLesson}
-                  openContent={b.openContent}
-                  onOpenContent={b.selectContent}
-                  onCloseContent={b.closeContent}
-                />
+              <div className="flex h-full w-full">
+                <div className="h-full min-w-0 flex-1 p-2">
+                  <CategoryCanvas
+                    category={current}
+                    lessons={b.lessons}
+                    moveMode={moveMode}
+                    editMode={editMode}
+                    canManageContent={canManageCategories}
+                    onEditLesson={setEditingLesson}
+                    openContent={b.openContent}
+                    onOpenContent={b.selectContent}
+                    onCloseContent={b.closeContent}
+                    contentsReload={contentsReload}
+                    onPopoverOpenChange={onPopoverOpenChange}
+                  />
+                </div>
+                <YoutubePanel category={current} canAdd={canManageCategories} onAddVideo={(video) => setAddingVideo({ video, lessonId: singleOpenLessonId })} />
               </div>
             ) : (
               <StartPage />
@@ -160,6 +187,28 @@ export default function DesktopLayout() {
           onClose={() => setEditingCategory(null)}
           onSaved={b.updateCategory}
           onDeleted={() => b.removeCategory(editingCategory)}
+        />
+      )}
+
+      {addingVideo && current && (
+        <AddVideoDialog
+          video={addingVideo.video}
+          category={current}
+          defaultPosition={newLessonPosition()}
+          defaultOrder={String(b.lessons.length + 1)}
+          openLessonId={addingVideo.lessonId}
+          onClose={() => setAddingVideo(null)}
+          // Like the toolbar's create flow: go straight into move mode so the new
+          // lesson (placed at the image centre) can be dragged to its spot.
+          onLessonCreated={() => {
+            b.reloadLessons();
+            setMoveMode(true);
+            setEditMode(false);
+          }}
+          onContentAdded={() => {
+            const lessonId = addingVideo.lessonId;
+            if (lessonId) setContentsReload((r) => ({ lessonId, n: (r?.n ?? 0) + 1 }));
+          }}
         />
       )}
 

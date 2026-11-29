@@ -23,6 +23,8 @@ interface Props {
   defaultPosition?: { x: number; y: number };
   /** Pre-filled display order for a new lesson (defaults it to the end). */
   defaultOrder?: string;
+  /** Pre-filled YouTube link/id (create mode); disables the clipboard prefill. */
+  initialYoutube?: string;
   onClose: () => void;
   onSaved: () => void;
 }
@@ -33,6 +35,7 @@ export default function LessonEditModal({
   lesson,
   defaultPosition,
   defaultOrder = "",
+  initialYoutube = "",
   onClose,
   onSaved,
 }: Props) {
@@ -42,7 +45,7 @@ export default function LessonEditModal({
 
   // Content fields (create mode only).
   const [language, setLanguage] = useState("de");
-  const [youtube, setYoutube] = useState("");
+  const [youtube, setYoutube] = useState(initialYoutube);
   const [text, setText] = useState("");
 
   const [busy, setBusy] = useState(false);
@@ -52,7 +55,7 @@ export default function LessonEditModal({
   const createdLessonId = useRef<string | null>(null);
 
   // Clipboard convenience: link -> YouTube field, plain text -> markdown field.
-  useClipboardPrefill(mode === "create", setYoutube, setText);
+  useClipboardPrefill(mode === "create" && !initialYoutube, setYoutube, setText);
   // Pull the video title from YouTube into the still-empty lesson-title field.
   useYoutubeMetaPrefill(mode === "create", youtube, setName);
 

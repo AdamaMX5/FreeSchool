@@ -45,6 +45,11 @@ interface Props {
   onOpenContent?: (contentId: string) => void;
   /** Report that the popover was closed so ?co can be dropped from the URL. */
   onCloseContent?: () => void;
+  /** Bump to make an already-loaded lesson re-fetch its contents (e.g. after the
+   *  YouTube panel added a video to it). */
+  contentsReload?: { lessonId: string; n: number };
+  /** Reports whether this lesson's popover is visible (open and not hidden by move mode). */
+  onPopoverOpenChange?: (lessonId: string, open: boolean) => void;
   /** Open this lesson's edit modal (edit mode). */
   onEdit?: () => void;
   /** Live position while dragging (percentage of the background image, 0-100). */
@@ -67,6 +72,8 @@ export default function LessonIcon({
   openContentId,
   onOpenContent,
   onCloseContent,
+  contentsReload,
+  onPopoverOpenChange,
   onEdit,
   onMove,
   onCommit,
@@ -104,6 +111,24 @@ export default function LessonIcon({
       })
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, [lesson.id]);
+
+  // Re-fetch when the parent bumps the reload key (only if contents were loaded).
+  const handledReload = useRef(contentsReload);
+  useEffect(() => {
+    if (handledReload.current === contentsReload) return;
+    handledReload.current = contentsReload;
+    if (contentsReload?.lessonId === lesson.id && contents !== null) loadContents();
+  }, [contentsReload, contents, lesson.id, loadContents]);
+
+  // Report popover visibility (independent of selected content, so an empty open
+  // lesson counts too); report closed on unmount.
+  const popoverVisible = open && !moveMode;
+  useEffect(() => {
+    onPopoverOpenChange?.(lesson.id, popoverVisible);
+    return () => onPopoverOpenChange?.(lesson.id, false);
+    // The callback is expected to be stable; visibility/id are the real triggers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [popoverVisible, lesson.id]);
 
   // Lazy-load contents the first time the popover opens.
   useEffect(() => {

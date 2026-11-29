@@ -28,6 +28,10 @@ interface Props {
   onOpenContent?: (lessonId: string, contentId: string) => void;
   /** Report the open content as closed (URL sync). */
   onCloseContent?: () => void;
+  /** Bump to reload the contents of lessons that already loaded them. */
+  contentsReload?: { lessonId: string; n: number };
+  /** Reports which lessons' popovers are visible. */
+  onPopoverOpenChange?: (lessonId: string, open: boolean) => void;
 }
 
 export default function CategoryCanvas({
@@ -41,6 +45,8 @@ export default function CategoryCanvas({
   openContent,
   onOpenContent,
   onCloseContent,
+  contentsReload,
+  onPopoverOpenChange,
 }: Props) {
   // Keyed off the background image itself: CategoryCanvas isn't remounted when
   // navigating between categories, so the layout must be explicitly told the image
@@ -122,6 +128,8 @@ export default function CategoryCanvas({
             openContentId={openContent?.lessonId === lesson.id ? openContent.contentId : undefined}
             onOpenContent={(contentId) => onOpenContent?.(lesson.id, contentId)}
             onCloseContent={onCloseContent}
+            contentsReload={contentsReload}
+            onPopoverOpenChange={onPopoverOpenChange}
             onEdit={() => onEditLesson?.(lesson)}
             onMove={(x, y) => moveLesson(lesson.id, x, y)}
             onCommit={(x, y) => commitLesson(lesson, x, y)}

@@ -12,18 +12,20 @@ interface Props {
   /** Target lesson id (legacyId) — required for create. */
   lessonId: string;
   content?: Content;
+  /** Pre-filled YouTube link/id (create mode); disables the clipboard prefill. */
+  initialYoutube?: string;
   onClose: () => void;
   onSaved: () => void;
 }
 
-export default function ContentEditModal({ mode, lessonId, content, onClose, onSaved }: Props) {
+export default function ContentEditModal({ mode, lessonId, content, initialYoutube = "", onClose, onSaved }: Props) {
   const [language, setLanguage] = useState(content?.language ?? "de");
-  const [youtube, setYoutube] = useState(content?.youtube_id ?? "");
+  const [youtube, setYoutube] = useState(content?.youtube_id ?? initialYoutube);
   const [text, setText] = useState(content?.text ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  useClipboardPrefill(mode === "create", setYoutube, setText);
+  useClipboardPrefill(mode === "create" && !initialYoutube, setYoutube, setText);
 
   async function onSubmit() {
     if (!youtube.trim() && !text.trim()) {
